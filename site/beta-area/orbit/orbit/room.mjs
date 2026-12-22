@@ -12,6 +12,7 @@ import {picker} from './pick.mjs'
 import {cameraClearance} from './camera-clearance.mjs'
 import {interaction} from './interaction.mjs'
 const beta=document.documentElement.hasAttribute('data-beta')
+const progress=window.orbitLoad?.progress??(()=>{})
 const canvas=document.querySelector('canvas'),status=document.querySelector('#status')
 async function file(name){
  const r=await fetch(new URL(name,import.meta.url))
@@ -31,11 +32,11 @@ async function textures(device,room,pack){
  const types=new Map()
  for(const mat of room.materials)mat.maps.forEach((id,j)=>{if(id>=0)types.set(id,j===0||j===3)})
  const jobs=[...types]
- let cursor=0
+ let cursor=0,completed=0
+ progress(2,55,'Preparing surface materials','Decoding texture maps')
  async function load(){
    while(cursor<jobs.length){
      const idx=cursor++,[id,srgb]=jobs[idx],[begin,len]=room.images[id]
-     if(idx%32===0)status.textContent='Loading materials · '+idx+' / '+jobs.length
      const im=await createImageBitmap(pack.slice(begin,begin+len),{colorSpaceConversion:'none'})
      let w=im.width,h=im.height
      const mipLevelCount=1+Math.floor(Math.log2(Math.max(w,h)))
@@ -47,6 +48,8 @@ async function textures(device,room,pack){
        w=Math.max(1,w>>1);h=Math.max(1,h>>1)
      }
      im.close();maps.set(id,tex.createView())
+     completed++
+     if(completed%8===0||completed===jobs.length)progress(2,55+26*completed/jobs.length,'Preparing surface materials',completed+' / '+jobs.length+' texture maps')
    }
  }
  await Promise.all(Array.from({length:6},load))
@@ -139,8 +142,9 @@ function residence(api,room,shader,vertices,indices,pack,targets,earthlight,bot,
      lights[t.light*16+13]=value
      device.queue.writeBuffer(global[60].buffer,0,lights)
    }
-   status.textContent='Loading Rowan…'
+   progress(3,84,'Loading Rowan','Character mesh, clothing and skin')
    actor=await human(device,hdr,depthStencil,earthlight)
+   progress(4,94,'Preparing the first frame','Lighting, shadows and screen reflections')
    const pipe=await device.createRenderPipelineAsync({label:'Orbit pendant',layout:'auto',
      vertex:{module,entryPoint:'pendantVertex',buffers},
      depthStencil:{...depthStencil,depthBias:-1,depthBiasSlopeScale:-1.5}})
@@ -217,11 +221,14 @@ function residence(api,room,shader,vertices,indices,pack,targets,earthlight,bot,
    light:(t,value)=>lightLevel(t,value),updateActor(state){actor.pose(state);changed=true},update(s,cam){actor.update(cam,climate.strength,canvas.height,detail.mesh);if(changed){shade();changed=false}}}
 }
 async function start(){
+ progress(0,4,'Checking WebGPU','Selecting a graphics adapter')
  const adapter=await checkGraphics()
- if(!adapter)return
+ if(!adapter){window.orbitLoad?.finish();return}
+ progress(1,7,'Loading the residence','Geometry, textures and collision data')
  const [earth,room,wasm,shader,vertices,indices,pack,earthlight,lodPack]=await Promise.all([
    initEarth(),file('room.json').then(r=>r.json()),file('room.wasm').then(r=>r.arrayBuffer()),
    file('room.wgsl').then(r=>r.text()),unpack('vertices'),unpack('indices'),file('maps.bin').then(r=>r.blob()),file('earthlight.wgsl').then(r=>r.text()),unpack('lod')])
+ progress(1,44,'Building the room','Collision geometry and walking paths')
  const {instance:{exports:api}}=await WebAssembly.instantiate(wasm,{env:{angle:Math.atan2,sine:Math.sin,cosine:Math.cos}})
  const targets=await (await file('targets.json')).json()
  const robotNav=await WebAssembly.instantiate(wasm,{env:{angle:Math.atan2,sine:Math.sin,cosine:Math.cos}})
@@ -229,10 +236,11 @@ async function start(){
  api.obstacle(bot.x,bot.z,.59)
  let quality=graphics(),pending
  const structure=residence(api,room,earthlight+shader,vertices,indices,pack,targets,earthlight,bot,quality,meshLevels(api,room.draws,indices,lodPack))
+ progress(1,48,'Preparing the Earth view','Planet textures and atmosphere')
  const {device,ctx,s,render}=await studioEngine(canvas,earth,{structure,adapter,onDeviceError:graphicsHelp})
  const frame={revision:1,first:0,indexCount:0,vertices:new Uint8Array(),indices:new Uint8Array(),probes:new Float32Array(4),plants:Array.from({length:15},()=>new Float32Array()),center:[0,0,0]}
  frame.temporal=true
- Object.assign(s,{floor:0,aa:'taa',taaSamples:quality.samples,foliageAA:false,adapt:false,exposure:1,cacheShadows:true,sun:.3,sunHeight:.45})
+ Object.assign(s,{floor:0,aa:'taa',taaSamples:quality.samples,foliageAA:false,cinematic:true,bloom:true,grade:true,vignette:true,grain:false,scattering:false,adapt:false,exposure:1,cacheShadows:true,sun:.3,sunHeight:.45})
  const pose=new Float32Array(api.memory.buffer,api.camera(),6),select=document.querySelector('select')
  let dirty=true,dx=0,dy=0,last=0,sample=0,cut=true
  const avatar=resident(api)
@@ -358,7 +366,7 @@ async function start(){
  }
  cinema.onpointercancel=()=>{press=null}
  onresize=()=>{dirty=cut=true}
- status.textContent=''
+ progress(4,98,'Rendering the room','Camera and interaction controls')
  const {controls}=await import('./controls.mjs')
  const hud=controls(device,film,structure.climate,showSettings)
  const tools={
@@ -431,6 +439,7 @@ async function start(){
      if(settings.open)settings.paint(target)
      else if(!testing)hud(target)
      await device.queue.onSubmittedWorkDone()
+     window.orbitLoad?.finish()
      canvas.dataset.ready='true'
      if(++sample>s.taaSamples)canvas.dataset.settled='true'
    }

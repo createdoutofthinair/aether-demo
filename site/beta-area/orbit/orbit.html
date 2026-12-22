@@ -3,9 +3,9 @@
 <link rel="icon" href="mark.svg"><title>Orbit Residence · AETHER Studio</title>
 <style>
 html,body,body *{-webkit-user-select:none;user-select:none}
-body{margin:0;background:#10181a;color:#fff;font:14px system-ui}canvas{display:block;width:100vw;height:100dvh;touch-action:none;cursor:grab}
-#status{position:fixed;left:16px;top:16px;padding:12px 16px;border:1px solid #fff3;border-radius:14px;background:#102024cc;backdrop-filter:blur(16px);max-width:85vw}
-#status{top:auto;bottom:15px;max-height:55vh;overflow:auto}#status:empty{display:none}small{color:#d7dedb}@media(max-width:720px){small{display:none}}
+body{margin:0;background:#060d1b;color:#fff;font:14px system-ui}canvas{display:block;width:100vw;height:100dvh;touch-action:none;cursor:grab}
+#status{position:fixed;left:16px;top:16px;padding:12px 16px;border:1px solid #fff3;border-radius:14px;background:#101a29ee;backdrop-filter:blur(16px);max-width:85vw}
+#status{top:auto;bottom:15px;max-height:55vh;overflow:auto}#status:empty{display:none}small{color:#bacde0}@media(max-width:720px){small{display:none}}
 #cinema{position:fixed;inset:0;overflow:hidden;touch-action:none}
 #panel{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;background:black}
 iframe{border:0;width:100%;height:100%;display:block}
@@ -18,5 +18,82 @@ body.directing #panel{pointer-events:none}</style>
 <div id="hint" hidden></div>
 <div id="action" hidden><span></span><button>Stand up</button></div>
 </div>
-<div id="status" role="status">Loading Orbit Residence…</div>
-<script type="module" src="orbit/room.mjs"></script></html>
+<div id="status" role="alert"></div>
+<style>
+#arrival{position:fixed;inset:0;z-index:99;display:grid;place-items:center;overflow:auto;color:#eef8ff;background:radial-gradient(ellipse 96% 72% at 57% 151%,#050a14 76%,#163050 91%,#5288bd 97%,#ace2ff 99%,white 99.3%,#4488c7 99.7%,transparent),radial-gradient(ellipse 100% 80% at 57% 147%,#4383c5 84%,transparent 100%),linear-gradient(135deg,#040914,#112643 68%,#071427);transition:opacity .45s}
+#arrival:before{content:"";position:absolute;inset:0;background:radial-gradient(1px 1px at 11% 22%,#fff,transparent) 0 0/143px 183px,radial-gradient(1.3px 1.3px at 63% 70%,#caf0ff,transparent) 0 0/241px 157px,radial-gradient(1px 1px at 23% 60%,#fff,transparent) 0 0/119px 89px;opacity:.5;mask-image:linear-gradient(black,transparent 83%)}
+#arrival article{position:relative;width:min(510px,80vw);padding:clamp(20px,4vw,36px);background:linear-gradient(125deg,#20385488,#081425df);border:1px solid #c3e3ff30;border-radius:26px;box-shadow:0 25px 100px #0005,inset 0 1px #fff1;backdrop-filter:blur(22px)}
+#arrival header,#arrival footer,#arrival .line{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#arrival header{font-size:11px;letter-spacing:.32em;color:#b1ddff;font-weight:650;justify-content:flex-start}
+#arrival h1{font-size:clamp(26px,5vw,39px);font-weight:550;letter-spacing:-.04em;margin:19px 0 22px}
+#arrival output{font-size:22px;color:#b7e5ff;font-variant-numeric:tabular-nums}
+#track{height:7px;background:#a4d5ff21;border-radius:9px;margin:12px 0 18px}
+#fill{height:100%;border-radius:inherit;background:linear-gradient(90deg,#579dea,#b9ebff);box-shadow:0 0 14px #74beff66;transition:width .25s;width:0}
+#arrival footer{color:#adcae6;font-size:12px;font-variant-numeric:tabular-nums;flex-wrap:wrap}
+#arrival ol{display:flex;list-style:none;padding:0;gap:6px;margin:26px 0 0;font-size:12px;color:#91aac5}
+#arrival li{flex:1;border-top:1px solid #ffffff24;padding-top:10px}
+#arrival li.done{border-color:#6eafe2;color:#b7d3ec}
+#arrival li.active{border-color:#c3ebff;color:white;font-weight:600}
+#arrival button{border:0;border-radius:30px;background:#ace0ff;color:#081a2b;padding:10px 20px;cursor:pointer;margin-top:18px}
+#arrival svg{animation:drift 9s linear infinite}
+@keyframes drift{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#arrival svg{animation:none}#arrival,#fill{transition:none}}
+@media(max-width:480px){#arrival ol{font-size:10px;gap:3px}#arrival article{box-sizing:border-box;width:92vw}}
+</style>
+<section id="arrival" aria-label="Loading Orbit Residence"><article>
+<header><svg width="38" height="38" aria-hidden="true" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#edf9ff" stroke-width="1.7" stroke-linecap="round">
+ <g transform="rotate(-33 24 24)">
+  <circle cx="24" cy="24" r="15.7"/>
+  <path d="M10.3 16.4c3-1 7.6-1.8 13.7-1.8s10.7.8 13.7 1.8M10.3 31.6c3 1 7.6 1.8 13.7 1.8s10.7-.8 13.7-1.8"/>
+  <path d="M2 24h44" stroke="#8bd8ff" stroke-width="2"/>
+ </g>
+</svg>AETHER</header>
+<h1>Orbit Residence</h1>
+<div class="line"><span id="phase" role="status">Starting the engine</span><output id="percent" aria-live="off">0%</output></div>
+<div id="track" role="progressbar" aria-label="Scene preparation" aria-valuenow="0"><div id="fill"></div></div>
+<footer><span id="detail">Loading engine modules</span><span id="elapsed">0:00</span></footer>
+<ol><li class="active">Engine</li><li>Room</li><li>Materials</li><li>Rowan</li><li>Render</li></ol>
+<button hidden onclick="location.reload()">Try again</button></article></section>
+<script>
+{
+ const root=document.querySelector('#arrival'),get=id=>document.getElementById(id)
+ let percent=-1,stage=-1,failed=false,bytes=0
+ const clock=setInterval(()=>{
+   const t=Math.floor(performance.now()/1000)
+   get('elapsed').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0')
+ },500)
+ function progress(step,n,title,detail){
+   if(failed||n<percent)return
+   if(step!==stage){
+     root.querySelectorAll('li').forEach((li,i)=>li.className=i<step?'done':i===step?'active':'')
+     stage=step
+   }
+   if(get('phase').textContent!==title)get('phase').textContent=title
+   get('detail').textContent=detail
+   percent=n
+   get('percent').textContent=Math.floor(n)+'%'
+   get('track').setAttribute('aria-valuenow',Math.floor(n))
+   get('fill').style.width=n+'%'
+ }
+ window.orbitLoad={progress,received(size){
+   bytes+=size
+   if(stage===1&&percent<44)progress(1,Math.min(43,7+bytes/3100000),'Loading the residence',(bytes/1e6).toFixed(1)+' MB received · Geometry and textures')
+ },finish(){
+   if(failed)return
+   progress(5,100,'Ready','First frame rendered')
+   clearInterval(clock)
+   delete window.orbitLoad
+   root.style.pointerEvents='none'
+   setTimeout(()=>root.style.opacity=0,260)
+   setTimeout(()=>root.remove(),740)
+ },fail(message){
+   failed=true
+   clearInterval(clock)
+   get('phase').textContent='Unable to load Orbit'
+   get('detail').textContent=message
+   root.querySelector('button').hidden=false
+ }}
+ new MutationObserver(()=>{if(get('status')?.textContent)window.orbitLoad?.fail(get('status').textContent)}).observe(get('status'),{childList:true})
+}
+</script>
+<script type="module">import('./orbit/room.mjs').catch(e=>window.orbitLoad?.fail(e.message))</script></html>

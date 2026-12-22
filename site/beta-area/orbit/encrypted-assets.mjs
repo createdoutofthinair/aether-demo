@@ -18,7 +18,12 @@ export function encryptedAssets(root){
    const resource=id+'/'+name
    const response=await fetch(endpoint('_assets/'+resource+'.dat'))
    if(!response.ok)throw Error('Asset unavailable. Reload the release. '+name)
-   const bytes=new Uint8Array(await response.arrayBuffer())
+   const loading=globalThis.orbitLoad
+   const payload=loading&&response.body&&typeof TransformStream!=='undefined'
+     ?new Response(response.body.pipeThrough(new TransformStream({
+       transform(chunk,controller){loading.received(chunk.byteLength);controller.enqueue(chunk)}
+     }))):response
+   const bytes=new Uint8Array(await payload.arrayBuffer())
    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12),
      additionalData:new TextEncoder().encode(resource)},key,bytes.subarray(12))
    return new Response(plain,{headers:{'Content-Type':mime[resource]}})
