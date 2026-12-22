@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AETHER · Beta</title>
+<style>body{background:#071427;color:#ace0ff;font:16px system-ui;display:grid;place-items:center;height:90vh}a{color:inherit}</style>
+<a href="./beta-area/">Enter AETHER</a>
+<script>
+const site=new URL('./beta-area/',location.href)
+if(site.hostname==='aether-demo.createdoutofthinair.com')site.protocol='https:'
+location.replace(site.href+location.search+location.hash)
+</script>
+</html>

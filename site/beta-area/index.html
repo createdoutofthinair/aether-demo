@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AETHER · beta-area</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#eef8ff;background:radial-gradient(ellipse 85% 85% at 63% 114%,#080d19 68%,#132443 83%,#426ea0 94%,#92dcff 98%,white 99%,#77caff 99.4%,transparent 100%),radial-gradient(ellipse 95% 94% at 63% 114%,#609ddd 88%,#152b4c 95%,transparent),linear-gradient(125deg,#040810,#10203b);min-height:100dvh;font:14px system-ui;overflow:hidden}
+canvas{position:fixed;inset:0;pointer-events:none}
+header,footer,button,dialog{background:#101a29a8;backdrop-filter:blur(24px);border:1px solid #ffffff24;color:inherit}
+header,footer{display:flex;align-items:center;gap:18px;padding:12px 22px;font-size:13px}header{border-width:0 0 1px}b{letter-spacing:.28em}span,p{color:#bacde0}time{margin-left:auto;font-variant-numeric:tabular-nums}
+footer{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);border-radius:24px;padding:7px;gap:6px}
+button{font:inherit;cursor:pointer;border-radius:17px;padding:12px;display:flex;align-items:center;gap:10px}button:hover,button:focus-visible{background:#4876a6}svg{width:24px;height:24px;stroke:#acdeff;fill:none;stroke-width:1.6}
+dialog{color:white;border-radius:22px;padding:26px;width:min(380px,90vw);box-shadow:0 24px 80px #0006}dialog button{float:right;padding:6px 11px}h2{font-size:18px;margin:4px 0 34px}
+</style>
+<canvas aria-hidden="true"></canvas>
+<header><b>AETHER</b><span>beta-area</span><time></time></header>
+<footer><button onclick="location.href='./orbit/orbit.html'">Orbit Residence</button><button onclick="document.querySelector('dialog').showModal()"><svg viewBox="0 0 24 24"><path fill="#639be566" d="M2 6Q2 4 4 4H9L12 7H20Q22 7 22 9V18Q22 20 20 20H4Q2 20 2 18Z"/><path d="M2 10H22"/></svg>Releases</button>
+<button id="quality" style="border-radius:50%;width:44px;height:44px;padding:10px" aria-label="Settings" title="Settings · Q in Orbit"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.3"/><path stroke-linejoin="round" d="M10 2h4l.6 2.6 1.9.8 2.3-1.3 2.8 3-1.4 2.3.8 1.5 2 .5v3l-2.5.6-.9 1.7 1.2 2-2.8 2.6-2.2-1.5-1.6.7L14 23h-4l-.6-2.5-1.8-.8-2.2 1.2-2.6-2.8 1.4-2.2-.8-1.6L1 14v-4l2.5-.5.8-1.7L3 5.6 5.8 3l2.1 1.5 1.6-.6Z"/></svg></button>
+<button aria-label="Toggle fullscreen"  title="Toggle fullscreen" onclick="document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button></footer>
+<dialog aria-label="Releases"><form method="dialog"><button aria-label="Close">✕</button></form><h2>Releases</h2><button style="float:none" onclick="location.href='./orbit/orbit.html'">Orbit Residence ↗</button><p>Press Q in Orbit to adjust graphics quality. Use the browser Back button to return to the desktop.</p></dialog>
+<script type="module">
+import {checkGraphics,graphicsHelp} from './orbit/webgpu-help.mjs'
+if(await checkGraphics()){
+const quality=document.querySelector('#quality')
+quality.onclick=async()=>{
+ quality.disabled=true
+ try{await (await import('./orbit/desktop-quality.mjs')).desktopQuality()}
+ catch(e){console.error(e);graphicsHelp()}
+ finally{quality.disabled=false}
+}
+function clock(){document.querySelector('time').textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}
+clock();setInterval(clock,1000)
+const c=document.querySelector('canvas'),g=c.getContext('2d')
+function stars(){
+ const d=devicePixelRatio;c.width=innerWidth*d;c.height=innerHeight*d;c.style.width=innerWidth+'px';c.style.height=innerHeight+'px';g.scale(d,d)
+ let s=91;const rand=()=> (s=s*16807%2147483647)/2147483647
+ for(let i=0;i<innerWidth*innerHeight/1200;i++){
+ const x=rand(),y=rand()
+ if(Math.hypot((x-.63)/.85,(y-1.14)/.85)<1)continue
+ g.fillStyle='rgba(225,240,255,'+(.18+rand()*.7)+')';g.beginPath();g.arc(x*innerWidth,y*innerHeight,.32+rand()**5,0,7);g.fill()
+ }}
+stars();addEventListener('resize',stars)
+
+}</script></html>

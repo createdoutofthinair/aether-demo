@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en" data-beta><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="mark.svg"><title>Orbit Residence · AETHER Studio</title>
+<style>
+html,body,body *{-webkit-user-select:none;user-select:none}
+body{margin:0;background:#10181a;color:#fff;font:14px system-ui}canvas{display:block;width:100vw;height:100dvh;touch-action:none;cursor:grab}
+#status{position:fixed;left:16px;top:16px;padding:12px 16px;border:1px solid #fff3;border-radius:14px;background:#102024cc;backdrop-filter:blur(16px);max-width:85vw}
+#status{top:auto;bottom:15px;max-height:55vh;overflow:auto}#status:empty{display:none}small{color:#d7dedb}@media(max-width:720px){small{display:none}}
+#cinema{position:fixed;inset:0;overflow:hidden;touch-action:none}
+#panel{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;background:black}
+iframe{border:0;width:100%;height:100%;display:block}
+canvas{position:relative;pointer-events:none}
+body.directing #panel{pointer-events:none}</style>
+<section id="cinema" aria-label="Orbit media screen"><div id="panel" hidden></div></section>
+<canvas></canvas><div hidden id="models"><nav><a href="../">← Desktop</a><strong>Orbit Residence</strong>
+<select aria-label="View"></select><small>WASD walk · Drag to look · C follow · 1–8 views · H hide</small><button id="watch">▶ Watch</button><div id="actions" hidden><a href="https://www.youtube.com/watch?v=Aikq-TwqSEY&amp;list=PLsO4pZoLfckdKmq_I8h01gG140II0ntgL&amp;index=1" target="_blank" rel="noopener">Open on YouTube ↗</a><button id="close">Stop TV</button></div>
+</nav>
+<div id="hint" hidden></div>
+<div id="action" hidden><span></span><button>Stand up</button></div>
+</div>
+<div id="status" role="status">Loading Orbit Residence…</div>
+<script type="module" src="orbit/room.mjs"></script></html>
