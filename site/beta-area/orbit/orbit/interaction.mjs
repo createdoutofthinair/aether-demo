@@ -83,16 +83,18 @@ export function interaction(structure,avatar,pose,select,invalidate,clearance){
  }
  function camera(dt,dx,dy){
    if(!focus)return
-   if(dx||dy){turnTo=null;az+=dx*.004;tilt=Math.min(1.05,Math.max(-.1,tilt+dy*.004))}
+   if(dx||dy){turnTo=null;az+=dx*.004}
+   const h=1.04-.23*a.sit
+   // Clamp the orbit angle itself so reversing the drag responds immediately.
+   tilt=Math.min(1.05,Math.max(Math.asin((.25-h)/radius),tilt+dy*.004))
    if(turnTo!==null){
      const err=Math.atan2(Math.sin(turnTo-az),Math.cos(turnTo-az))
      az+=Math.sign(err)*Math.min(1.45*dt,Math.abs(err)*(1-Math.exp(-3.2*dt)))
      if(Math.abs(err)<.003)turnTo=null
    }
    const {sin,cos}=Math
-   const h=1.04-.23*a.sit
    const d=radius*cos(tilt)
-   const y=Math.min(3.14,h+Math.max(.5,d*Math.tan(tilt)))
+   const y=Math.min(3.14,h+radius*sin(tilt))
    const eye=[a.x-d*sin(az),y,a.z-d*cos(az)]
    pose.set([...eye,az,Math.atan2(h-y,d),.58])
    if(transition){
@@ -103,12 +105,14 @@ export function interaction(structure,avatar,pose,select,invalidate,clearance){
      pose[1]+=.55*Math.sin(Math.PI*t)
      if(t===1)transition=null
    }
-   const safe=clearance.constrain([a.x,h,a.z],Array.from(pose.subarray(0,3)),dt)
+   const safe=clearance.constrain([a.x,h,a.z],Array.from(pose.subarray(0,3)),dt,false,true)
    if(!transition){
      // When there is no space behind Rowan, look over his head instead of
      // collapsing the lens into his torso. Leave movement yaw unchanged.
      const reach=Math.hypot(safe[0]-a.x,safe[2]-a.z)
-     const t=Math.max(0,Math.min(1,(1.75-reach)/1.22))
+     const low=Math.max(0,Math.min(1,(.32-tilt)/.32))
+     const limit=1.75-.8*low*low*(3-2*low)
+     const t=Math.max(0,Math.min(1,(limit-reach)/(limit-.53)))
      const lift=t*t*(3-2*t)
      safe[1]+=lift*(2.88-safe[1])
      pose[4]=Math.atan2(h-safe[1],reach+.92*lift)
