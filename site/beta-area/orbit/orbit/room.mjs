@@ -240,7 +240,7 @@ async function start(){
  const {device,ctx,s,render}=await studioEngine(canvas,earth,{structure,adapter,onDeviceError:graphicsHelp})
  const frame={revision:1,first:0,indexCount:0,vertices:new Uint8Array(),indices:new Uint8Array(),probes:new Float32Array(4),plants:Array.from({length:15},()=>new Float32Array()),center:[0,0,0]}
  frame.temporal=true
- Object.assign(s,{floor:0,aa:'taa',taaSamples:quality.samples,foliageAA:false,cinematic:true,bloom:true,grade:true,vignette:true,grain:false,scattering:false,adapt:false,exposure:1,cacheShadows:true,sun:.3,sunHeight:.45})
+ Object.assign(s,{floor:0,aa:'taa',taaSamples:quality.samples,foliageAA:false,cinematic:true,...quality.effects,grain:false,scattering:false,adapt:false,exposure:1,cacheShadows:true,sun:.3,sunHeight:.45})
  const pose=new Float32Array(api.memory.buffer,api.camera(),6),select=document.querySelector('select')
  let dirty=true,dx=0,dy=0,last=0,sample=0,cut=true
  const avatar=resident(api)
@@ -382,7 +382,7 @@ async function start(){
      dirty=cut=true
    },
    restore(original){pose.set(original.pose);pending=original.quality;dirty=cut=true},
-   apply:(tier,target)=>settings.applyPreset(tier,target)
+   apply:(...args)=>settings.applyPreset(...args)
  }
  test=benchmark(s,tools)
  settings.attach(test)
@@ -402,7 +402,7 @@ async function start(){
    }else nextFrame=0
    if(pending){
      if(pending.mesh!==quality.mesh||pending.size!==quality.size||pending.anisotropy!==quality.anisotropy)structure.configure(pending)
-     quality=pending;pending=null;s.taaSamples=quality.samples;dirty=cut=true
+     quality=pending;pending=null;Object.assign(s,quality.effects);s.taaSamples=quality.samples;dirty=cut=true
    }
    const forward=keys.has('KeyW')-keys.has('KeyS'),right=keys.has('KeyD')-keys.has('KeyA')
    const dt=Math.min(.05,(now-last)/1000);last=now

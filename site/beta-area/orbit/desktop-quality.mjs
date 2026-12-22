@@ -2,7 +2,9 @@ import {gpuControls} from './gpu-controls.mjs'
 
 const storage='aether.orbit.graphics.v1'
 const levels=['Low','Medium','High']
-const defaults=[2,2,2,2,2]
+export const preset=(tier,effects=tier>0)=>[...Array(5).fill(tier),...Array(3).fill(+effects)]
+const defaults=preset(2)
+const matches=(draft,tier)=>preset(tier).every((v,i)=>draft[i]===v)
 const rows=[
  ['Resolution',['70%','85%','100%']],
  ['Lamp shadow',['512','1024','2048']],
@@ -13,7 +15,11 @@ const rows=[
 function load(){
  try{
    const a=JSON.parse(localStorage.getItem(storage))
-   if(Array.isArray(a)&&[4,5].includes(a.length)&&a.every(i=>[0,1,2].includes(i)))return a.length===4?[...a.slice(0,3),a[0],a[3]]:a
+   if(Array.isArray(a)&&[4,5,8].includes(a.length)&&a.every((v,i)=>Number.isInteger(v)&&v>=0&&v< (i<5?3:2))){
+     if(a.length===8)return a
+     const old=a.length===4?[...a.slice(0,3),a[0],a[3]]:a
+     return [...old,...preset(old[0]).slice(5)]
+   }
  }catch{}
  return defaults.slice()
 }
@@ -21,8 +27,8 @@ function readLimit(){
  try{const n=Number(localStorage.getItem(storage+'.fps'));if(n===30||n===60)return n}catch{}
  return 0
 }
-export function graphics([resolution,shadow,filter,mesh,aa]=load(),limit=0){
- return {limit,mesh,scale:[.7,.85,1][resolution],size:512<<shadow,taps:2<<shadow,anisotropy:2<<filter,samples:4<<aa}
+export function graphics([resolution,shadow,filter,mesh,aa,bloom=1,grade=1,vignette=1]=load(),limit=0){
+ return {effects:{bloom:!!bloom,grade:!!grade,vignette:!!vignette},limit,mesh,scale:[.7,.85,1][resolution],size:512<<shadow,taps:2<<shadow,anisotropy:2<<filter,samples:4<<aa}
 }
 
 // Desktop glass, border, foreground and sky-blue selection colours.
@@ -62,13 +68,13 @@ export function qualityWindow(device,apply,closed=()=>{}){
    focus=-1;buttons=[]
    test.start(state=>{
      report=state
-     if(state.result){draft.fill(state.result.tier);limit=state.result.target}
+     if(state.result){draft=preset(state.result.tier,state.result.effects);limit=state.result.target}
    })
  }
  function paint(target){
    if(!open)return
    buttons=[]
-   const w=Math.min(452,innerWidth-16),h=Math.min(570,innerHeight-12)
+   const w=Math.min(452,innerWidth-16),h=Math.min(618,innerHeight-12)
    const x=(innerWidth-w)/2,y=(innerHeight-h)/2,p=w<390?12:22
    const left=x+p,right=x+w-p,span=w-p*2
    function button(label,x,y,w,h,run,on=false){
@@ -81,7 +87,7 @@ export function qualityWindow(device,apply,closed=()=>{}){
    if(report?.running){
      const y=innerHeight-75
      quad(x,y,w,56,glass,18)
-     text('Testing '+levels[report.tier]+'  ·  View '+(1+report.view)+' / 3',left,y+20,fg)
+     text('Testing '+levels[report.tier]+(report.effects?' · FX on':' · FX off')+' · View '+(1+report.view)+' / 3',left,y+20,fg)
      button('Cancel',right-80,y+10,80,36,()=>test.cancel())
      draw(target);return
    }
@@ -90,8 +96,8 @@ export function qualityWindow(device,apply,closed=()=>{}){
    text('A E T H E R',left,y+20,accent)
    text('Graphics quality',left+95,y+20,fg)
    button('×',right-32,y+11,32,31,close)
-   const step=(h-236)/7
-   levels.forEach((s,i)=>button(s,left+i*(span+6)/3,y+54,(span-12)/3,Math.min(38,step),()=>draft.fill(i),draft.every(v=>v===i)))
+   const step=(h-236)/8
+   levels.forEach((s,i)=>button(s,left+i*(span+6)/3,y+54,(span-12)/3,Math.min(38,step),()=>draft=preset(i),matches(draft,i)))
    const labelWidth=Math.min(150,span*.38)
    const cell=(span-labelWidth+4)/3
    rows.forEach(([label,choices],j)=>{
@@ -99,7 +105,11 @@ export function qualityWindow(device,apply,closed=()=>{}){
      text(label,left,cy+(step-20)/2,muted)
      choices.forEach((s,i)=>button(s,left+labelWidth+i*cell,cy,cell-4,step-6,()=>draft[j]=i,draft[j]===i))
    })
-   const cy=y+61+6*step
+   const effectsY=y+61+6*step
+   ;['Bloom','Filmic color','Vignette'].forEach((label,i)=>{
+     button(label,left+i*(span+6)/3,effectsY,(span-12)/3,step-6,()=>draft[5+i]^=1,!!draft[5+i])
+   })
+   const cy=y+61+7*step
    text('Frame cap',left,cy+(step-20)/2,muted)
    ;[30,60,0].forEach((value,i)=>button(value?value+' FPS':'Off',left+labelWidth+i*cell,cy,cell-4,step-6,()=>limit=value,value===limit))
    button(test?'Auto benchmark  ·  60 FPS':'Run benchmark in Orbit',left,y+h-166,span,34,()=>{
@@ -107,12 +117,12 @@ export function qualityWindow(device,apply,closed=()=>{}){
      runTest()
    })
    const message=report?.result?levels[report.result.tier]+'  ·  '+report.result.fps.toFixed(1)+' FPS  ·  '+report.message:report?.message
-   text(message||'Tests High, Medium and Low. Falls back to 30 FPS.',left,y+h-121,muted)
+   text(message||'Tests effects on and off as needed. Falls back to 30 FPS.',left,y+h-121,muted)
    const scale=graphics(draft).scale
    const size=Math.round(innerWidth*scale)+' × '+Math.round(innerHeight*scale)
-   text(size+'  ·  '+(draft.every(i=>i===draft[0])?levels[draft[0]]:'Custom'),left,y+h-94,accent)
+   text(size+'  ·  '+(matches(draft,draft[0])?levels[draft[0]]:'Custom'),left,y+h-94,accent)
    if(report?.result&&w>410){
-     const results=report.results.map(r=>levels[r.tier][0]+' '+Math.round(r.fps)).join('  ·  ')+' FPS'
+     const results=report.results.filter(r=>r.effects===report.result.effects).map(r=>levels[r.tier][0]+' '+Math.round(r.fps)).join('  ·  ')+' FPS'
      text(results,right-width(results),y+h-94,muted)
    }
    quad(left,y+h-69,span,1,line,0)
@@ -125,7 +135,7 @@ export function qualityWindow(device,apply,closed=()=>{}){
    attach(benchmark){test=benchmark},
    get limit(){return savedLimit},
    runTest,
-   applyPreset(tier,target=0){draft=defaults.map(()=>tier);limit=target;save()}
+   applyPreset(tier,target=0,effects){draft=preset(tier,effects);limit=target;save()}
  }
 }
 

@@ -29,14 +29,14 @@ export async function atmosphere(device,module,globals,format,ridgeView,planet){
   const meter=await device.createComputePipelineAsync({layout:'auto',compute:{module,entryPoint:'meterScene'}})
   // Exposure data plus filtered upper and lower scene colors.
   const reading={buffer:device.createBuffer({size:48,usage:GPUBufferUsage.STORAGE})}
-  let clouds,variants,neutralReady=false
+  let clouds,variants,neutralReady=false,bloomCleared=false
   const ranks=await jitterTile(device)
   const inputs=[[0,1,3,4,7,8,16,17],[0,8,10],[0,8,9,10,13],[11,13],[0,1,3,4,7,8,9,10,11,12,13,16,17,29,35]]
   let levels=[],views=[],zBuffer,table
   function resize(w,h,z){
     if(z===zBuffer)return
     zBuffer=z
-    neutralReady=false
+    neutralReady=false;bloomCleared=false
     for(const level of levels)level.destroy()
     const divisor=w*h>2600000?3:2
     levels=[1,divisor,divisor,4,12].map(q=>device.createTexture({size:[Math.ceil(w/q),Math.ceil(h/q)],format:hdr,
@@ -98,7 +98,14 @@ export async function atmosphere(device,module,globals,format,ridgeView,planet){
       }
       activeSets=resolved.get(history)
     }
+    const skipBloom=s?.cinematic&&s.bloom===false
+    if(skipBloom&&!bloomCleared){
+      for(const view of [views[3],views[4]])encoder.beginRenderPass({label:'Reset bloom',colorAttachments:[
+        {view,loadOp:'clear',storeOp:'store',clearValue:[0,0,0,0]}]}).end()
+    }
+    bloomCleared=skipBloom
     for(let i=(active||neutral)?2:0;i<passes.length;i++){
+      if(skipBloom&&(i===2||i===3))continue
       if(direct&&i===1)continue
       if(i===4&&useMeter){
         const compute=encoder.beginComputePass({label:'Exposure'})
@@ -116,7 +123,7 @@ export async function atmosphere(device,module,globals,format,ridgeView,planet){
       pass.draw(3)
       pass.end()
     }
-    return neutral?3:direct?4:5
+    return (neutral?3:direct?4:5)-(skipBloom?2:0)
   }
   return {resize,finish,get scene(){return levels[0]}}
 }
