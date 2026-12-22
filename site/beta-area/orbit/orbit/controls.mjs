@@ -4,7 +4,7 @@ export function controls(device,film,climate,showSettings){
  const beta=document.documentElement.hasAttribute('data-beta')
  const el=s=>document.querySelector(s)
  const hint=el('#hint'),action=el('#action'),nav=el('nav')
- const ink=[.05,.12,.15,1],white=[.94,.99,.99,1],mint=[.68,.94,.87,1],panel=[.032,.081,.105,.9]
+ const ink=[.05,.12,.15,1],white=[.94,.99,.99,1],mint=[.67,.87,1,1],panel=[.055,.10,.17,.94]
  let hits=[],mx=-1,my=-1,menu,drag,pressed,overHint=false
  const inside=({x,y,w,h})=>mx>=x&&mx<x+w&&my>=y&&my<y+h
  function pointer(e){
@@ -30,6 +30,7 @@ export function controls(device,film,climate,showSettings){
      const old=menu;menu=null
      if(hit?.select&&old!==hit.select)menu=hit.select
      else hit?.run?.(mx)
+     if(hit?.label==='Inspect'){pressed=overHint=false;hits=[]}
    }else if(pressed){
      e.stopImmediatePropagation();drag=null;pressed=false
    }

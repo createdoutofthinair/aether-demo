@@ -54,7 +54,8 @@ export function interaction(structure,avatar,pose,select,invalidate,clearance){
      if(place.kind==='Stool'){
        option('Face bar',()=>sit(place,true));option('Face room',()=>sit(place))
      }else option(here?'Stand up':place.kind==='Daybed'?'Lie down':'Sit down',()=>here?button.click():sit(place))
-   }else for(const [text,level] of [['Off',0],['Dim',.32],['On',1]])option(text,()=>change(t,level),level)
+   }else if(t.light!=null)for(const [text,level] of [['Off',0],['Dim',.32],['On',1]])option(text,()=>change(t,level),level)
+   if(t.item)option('Inspect',()=>structure.examine(t.item))
    hint.hidden=false
    hint.style.left=Math.max(6,Math.min(innerWidth-hint.offsetWidth-6,x-24))+'px'
    hint.style.top=(y+62<innerHeight?y+8:y-52)+'px'
@@ -109,7 +110,7 @@ export function interaction(structure,avatar,pose,select,invalidate,clearance){
    pose.set(safe)
  }
  return {
-   follow,hover,hide,later,camera,
+   follow,hover,hide,later,camera,currentItem:()=>current?.target.item,
    get following(){return focus},
    free(){focus=false;transition=turnTo=null;hide()},
    zoom(delta){if(focus){radius=Math.min(4,Math.max(1.4,radius+delta*.002));invalidate()}},
@@ -125,7 +126,8 @@ export function interaction(structure,avatar,pose,select,invalidate,clearance){
      if(hit.place){
        if(hit.place===a.seat&&['seated','lying'].includes(a.phase))button.click()
        else sit(hit.place)
-     }else{change(hit.target,hit.target.level?0:1);show(hit,e.clientX,e.clientY)}
+     }else if(hit.target.light==null)return false
+     else{change(hit.target,hit.target.level?0:1);show(hit,e.clientX,e.clientY)}
      return true
    },
    update(dt,forward,right){

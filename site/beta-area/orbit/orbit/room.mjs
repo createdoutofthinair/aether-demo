@@ -8,6 +8,8 @@ import {initEarth} from '../land.mjs'
 import {human} from './human.mjs'
 import {resident} from './resident.mjs'
 import {cleaner,cleanerMesh} from './vacuum.mjs'
+import {collection} from './collection.mjs'
+import {showcase} from './showcase.mjs'
 import {picker} from './pick.mjs'
 import {cameraClearance} from './camera-clearance.mjs'
 import {interaction} from './interaction.mjs'
@@ -89,6 +91,8 @@ function residence(api,room,shader,vertices,indices,pack,targets,earthlight,bot,
    items.set([(x+X)/2,(y+Y)/2,(z+Z)/2,Math.hypot(X-x,Y-y,Z-z)/2,p[7]?2:p[3]<1?1:0],5*i)
  })
  const moveCleaner=cleanerMesh(bot,room,vertices,indices,items,owners,positions)
+ const catalog=collection(room,owners)
+ let viewerData
  const order=new Int32Array(mem,api.list(),room.draws.length)
  async function prepare({device,module,camera,hdr,depthStencil,shadow,compare,ridgeView}){
    function upload(bytes,usage=GPUBufferUsage.UNIFORM){
@@ -132,6 +136,7 @@ function residence(api,room,shader,vertices,indices,pack,targets,earthlight,bot,
      changed=true
    }
    configureGraphics(initialQuality)
+   viewerData={vb,ib,mats,buffers,blend,shader}
    climate.set=value=>{
      climate.strength=lights[14]=value
      device.queue.writeBuffer(global[60].buffer,0,lights)
@@ -217,7 +222,7 @@ function residence(api,room,shader,vertices,indices,pack,targets,earthlight,bot,
    pass.drawIndexed(glassDraw[2],1,glassDraw[1]);pass.end()
    if(stats)stats.aperture++
  }
- return {inspect:frame=>stats=frame,climate,resetLOD:lod.reset,configure:q=>configureGraphics(q),moveCleaner:device=>moveCleaner(device,vb),shader,prepare,draw,composite,glassDraw,alphaMode:'premultiplied',pick,
+ return {catalog,viewerData:()=>viewerData,captureUsage:GPUTextureUsage.COPY_SRC,inspect:frame=>stats=frame,climate,resetLOD:lod.reset,configure:q=>configureGraphics(q),moveCleaner:device=>moveCleaner(device,vb),shader,prepare,draw,composite,glassDraw,alphaMode:'premultiplied',pick,
    light:(t,value)=>lightLevel(t,value),updateActor(state){actor.pose(state);changed=true},update(s,cam){actor.update(cam,climate.strength,canvas.height,detail.mesh);if(changed){shade();changed=false}}}
 }
 async function start(){
@@ -306,7 +311,15 @@ async function start(){
  const film=beta?{active:false}:(await import('./production.mjs')).production({canvas,api,targets,pose,play,close,clearance:cameraClearance(room),onExit(){
    keys.clear();ui.follow();dirty=cut=true
  }})
- let inspector,test
+ let inspector,test,viewer
+ structure.examine=o=>{
+   if(film.active||test?.running||settings.open)return
+   keys.clear();ui.hide();press=null;structure.climate.open=false
+   viewer??=showcase(device,ctx,canvas,room,structure.catalog,structure.viewerData(),()=>{
+     dirty=cut=true;last=performance.now();sample=0;keys.clear();cinema.style.cursor='grab'
+   })
+   viewer.select(o);dirty=true
+ }
  const settings=qualityWindow(device,q=>pending=q)
  quality.limit=settings.limit
  function showSettings(){
@@ -314,11 +327,14 @@ async function start(){
  }
  for(const type of ['pointermove','pointerdown','pointerup','pointercancel','wheel','dblclick']){
    addEventListener(type,e=>{
+     if(viewer?.active){viewer.pointer(e);return}
      if(test?.running&&!settings.open&&e.target.id!=='flightDebug'){e.preventDefault();e.stopImmediatePropagation();return}
      settings.pointer(e)
    },{capture:true,passive:false})
  }
  onkeydown=e=>{
+   if(viewer?.active){viewer.key(e);return}
+   if(e.code==='KeyI'&&!e.repeat&&!settings.open){structure.examine(ui.currentItem()??structure.catalog.find(o=>o.start===113));return}
    if(test?.running){if(e.key==='Escape')test.cancel();return}
    if(settings.open){settings.key(e);return}
    if(e.code==='KeyQ'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!film.deck?.recording){
@@ -393,6 +409,7 @@ async function start(){
  }
  let nextFrame=0
  async function tick(now){
+   if(viewer?.frozen){viewer.paint();requestAnimationFrame(tick);return}
    test.advance(performance.now())
    const testing=test.running
    if(quality.limit&&!testing&&!pending&&!film.deck?.recording){
@@ -436,7 +453,8 @@ async function start(){
      if(inspector)structure.inspect(inspector.begin(now,settings.open||film.deck?.recording||!!document.querySelector('nav').style.display||film.deck?.hideUI))
      render(target,s,false,frame)
      inspector?.end(quality)
-     if(settings.open)settings.paint(target)
+     if(viewer?.active)viewer.capture(target)
+     else if(settings.open)settings.paint(target)
      else if(!testing)hud(target)
      await device.queue.onSubmittedWorkDone()
      window.orbitLoad?.finish()

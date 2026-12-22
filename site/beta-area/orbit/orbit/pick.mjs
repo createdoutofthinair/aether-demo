@@ -10,7 +10,7 @@ export function picker(room,targets,vertices,indices){
  const spots=targets.filter(t=>t.kind==='Spot')
  function pick(p,u,w,height=innerHeight){
    const exact=trace(p,u,w)
-   if(exact)return exact
+   if(exact?.target.kind==='Spot')return exact
    // Pad tiny cabinet fixtures in CSS pixels. Test visibility at the fixture
    // itself so a nearby opaque wall cannot be used to select through it.
    const [x,y,z,yaw,pitch,tan]=p
@@ -27,7 +27,7 @@ export function picker(room,targets,vertices,indices){
      if(![0,.011,-.004].some(h=>trace(p,U,W+h/(depth*tan))?.target===t))continue
      nearest=distance;hit={target:t}
    }
-   return hit
+   return hit??exact
  }
  function trace(p,u,w){
    const [x,y,z,yaw,pitch,tan]=p

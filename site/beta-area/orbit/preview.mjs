@@ -43,7 +43,7 @@ export async function studioEngine(canvas,a,{forest=false,pip=false,structure=nu
  device.onuncapturederror=e=>fail(e.error.message)
  const format=navigator.gpu.getPreferredCanvasFormat()
  const ctx=canvas.getContext('webgpu')
- ctx.configure({device,format,alphaMode:structure?.alphaMode??'opaque'})
+ ctx.configure({device,format,usage:GPUTextureUsage.RENDER_ATTACHMENT|(structure?.captureUsage??0),alphaMode:structure?.alphaMode??'opaque'})
  const [[images,code],surface]=await Promise.all([planetAssets(adapter),fetch('surface.wgsl').then(r=>r.text())])
  const globe=await makeRenderer(device,format,images,code)
  const s={lon:2.65,lat:-.145,bank:0,time:0,windTime:0,sun:-1.47,sunHeight:.59,
