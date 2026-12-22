@@ -116,11 +116,15 @@ export function resident(api){
    a.sit=smooth(a.progress);a.seat=seat
    if(a.sit||a.phase==='rising'){
      a.x=mix(seat.standX,seat.x,a.sit);a.z=mix(seat.standZ,seat.z,a.sit)
-     if(seat.kind==='Stool')a.z+=.10*smooth(swivel)
+     if(seat.kind==='Stool'){
+       a.x+=.10*sin(seat.rotation??0)*smooth(swivel)
+       a.z+=.10*cos(seat.rotation??0)*smooth(swivel)
+     }
      if(bed){
        const t=smooth(a.recline||0)
-       a.x-=.035*t;a.z+=.105*t
-       a.yaw=seat.yaw+wrap(PI/2-seat.yaw)*t
+       const r=seat.rotation??0
+       a.x+=(-.035*cos(r)+.105*sin(r))*t;a.z+=(.035*sin(r)+.105*cos(r))*t
+       a.yaw=seat.yaw+wrap(PI/2+r-seat.yaw)*t
      }
    }
    const height=seat?.height??0

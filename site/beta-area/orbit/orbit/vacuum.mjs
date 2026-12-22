@@ -6,7 +6,7 @@ export function cleaner(nav,room){
  nav.navigation()
  const home=[1.92,-4.54]
  let path=[],jobs=[],retry=0,mode='Docked',resume
- const bot={x:home[0],z:home[1],yaw:0,get mode(){return mode},command,step}
+ const bot={x:home[0],z:home[1],yaw:0,get mode(){return mode},command,step,replan(){path=[];retry=0}}
  function command(action){
    if(action==='Pause'){resume=mode;mode='Paused';return}
    if(action==='Resume'){mode=resume;path=[];return}

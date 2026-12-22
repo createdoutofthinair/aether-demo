@@ -96,4 +96,4 @@ body.directing #panel{pointer-events:none}</style>
  new MutationObserver(()=>{if(get('status')?.textContent)window.orbitLoad?.fail(get('status').textContent)}).observe(get('status'),{childList:true})
 }
 </script>
-<script type="module">import('./orbit/room.mjs').catch(e=>window.orbitLoad?.fail(e.message))</script></html>
+<script type="module">import('./orbit/room.mjs?v=3').catch(e=>window.orbitLoad?.fail(e.message))</script></html>

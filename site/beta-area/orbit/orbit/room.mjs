@@ -102,6 +102,7 @@ function residence(api,room,shader,vertices,indices,pack,targets,earthlight,bot,
    }
    vb=upload(vertices,GPUBufferUsage.VERTEX);ib=lod.upload(device)
    const maps=await textures(device,room,pack)
+   const edit={vertices,indices,positions,items,owners}
    vertices=indices=pack=null
    let shadowTexture,depth
    const global={0:{buffer:camera},3:shadow,4:compare,17:ridgeView,60:{buffer:upload(lights)},
@@ -136,7 +137,15 @@ function residence(api,room,shader,vertices,indices,pack,targets,earthlight,bot,
      changed=true
    }
    configureGraphics(initialQuality)
-   viewerData={vb,ib,mats,buffers,blend,shader}
+   if(edit)edit.light=(index,t)=>{
+     const j=index*16,c=Math.cos(t.a),s=Math.sin(t.a)
+     for(const k of [j,j+8]){
+       const x=room.lights[k],z=room.lights[k+2]
+       lights[k]=x*c+z*s+(k===j?t.x:0);lights[k+2]=z*c-x*s+(k===j?t.z:0)
+     }
+     device.queue.writeBuffer(global[60].buffer,0,lights)
+   }
+   viewerData={vb,ib,mats,buffers,blend,shader,edit}
    climate.set=value=>{
      climate.strength=lights[14]=value
      device.queue.writeBuffer(global[60].buffer,0,lights)
@@ -311,7 +320,7 @@ async function start(){
  const film=beta?{active:false}:(await import('./production.mjs')).production({canvas,api,targets,pose,play,close,clearance:cameraClearance(room),onExit(){
    keys.clear();ui.follow();dirty=cut=true
  }})
- let inspector,test,viewer
+ let inspector,test,viewer,editor
  structure.examine=o=>{
    if(film.active||test?.running||settings.open)return
    keys.clear();ui.hide();press=null;structure.climate.open=false
@@ -327,12 +336,14 @@ async function start(){
  }
  for(const type of ['pointermove','pointerdown','pointerup','pointercancel','wheel','dblclick']){
    addEventListener(type,e=>{
+     if(editor?.active){editor.pointer(e);return}
      if(viewer?.active){viewer.pointer(e);return}
      if(test?.running&&!settings.open&&e.target.id!=='flightDebug'){e.preventDefault();e.stopImmediatePropagation();return}
      settings.pointer(e)
    },{capture:true,passive:false})
  }
  onkeydown=e=>{
+   if(editor?.key(e))return
    if(viewer?.active){viewer.key(e);return}
    if(e.code==='KeyI'&&!e.repeat&&!settings.open){structure.examine(ui.currentItem()??structure.catalog.find(o=>o.start===113));return}
    if(test?.running){if(e.key==='Escape')test.cancel();return}
@@ -362,7 +373,7 @@ async function start(){
  }
  onkeyup=e=>keys.delete(e.code)
  onblur=()=>keys.clear()
- const hit=e=>api.screenHit(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight,canvas.width/canvas.height)
+
  cinema.onwheel=e=>ui.zoom(e.deltaY)
  cinema.onpointerleave=ui.later
  cinema.onpointerdown=e=>{
@@ -371,13 +382,13 @@ async function start(){
    cinema.setPointerCapture(e.pointerId)
  }
  cinema.onpointermove=e=>{
-   if(!press||!cinema.hasPointerCapture(e.pointerId)){ui.hover(e);cinema.style.cursor=!structure.playing&&hit(e)?'pointer':'grab';return}
+   if(!press||!cinema.hasPointerCapture(e.pointerId)){cinema.style.cursor='grab';return}
    if(!press.drag&&Math.hypot(e.clientX-press.x,e.clientY-press.y)<4)return
    press.drag=true;ui.hide();cinema.style.cursor='grabbing'
    dx+=e.movementX;dy+=e.movementY;dirty=true
  }
  cinema.onpointerup=e=>{
-   if(press&&!press.drag&&!ui.click(e)&&!structure.playing&&hit(e))play()
+
    press=null;cinema.style.cursor='grab'
  }
  cinema.onpointercancel=()=>{press=null}
@@ -386,7 +397,7 @@ async function start(){
  const {controls}=await import('./controls.mjs')
  const hud=controls(device,film,structure.climate,showSettings)
  const tools={
-   device,busy:()=>film.active||structure.playing,
+   device,busy:()=>film.active||structure.playing||editor?.active,
    snapshot(){
      keys.clear();ui.hide();structure.climate.open=false
      return {pose:pose.slice(),quality:pending??quality}
@@ -402,6 +413,21 @@ async function start(){
  }
  test=benchmark(s,tools)
  settings.attach(test)
+ {
+   const {arrange}=await import('./arrange.mjs?v=3')
+   editor=arrange({device,pose,clearance,structure,api,nav:robotNav.instance.exports,room,avatar,bot,
+     allowed:()=>!viewer?.active&&!test.running&&!settings.open&&!film.active,
+     contextActions:(x,y)=>{
+       const options=ui.contextActions(x,y)
+       if(options.item?.start===219||structure.playing)options.buttons.unshift({label:structure.playing?'Stop TV':'Watch TV',run:structure.playing?close:play})
+       return options
+     },
+     invalidate:()=>{dirty=cut=true;s.cacheShadows=false},
+     pause:()=>{ui.hide();keys.clear();press=null;structure.climate.open=false},
+     resume:()=>{ui.hide();keys.clear();last=performance.now();cinema.style.cursor='grab'}
+   })
+   addEventListener('contextmenu',editor.context,true)
+ }
  if(!beta)inspector=(await import('../orbit-debug.mjs')).orbitDebug(s,canvas,{...tools,test})
  if(beta&&new URLSearchParams(location.search).has('benchmark')){
    history.replaceState(null,'',location.pathname)
@@ -410,6 +436,7 @@ async function start(){
  let nextFrame=0
  async function tick(now){
    if(viewer?.frozen){viewer.paint();requestAnimationFrame(tick);return}
+   editor?.animate(now)
    test.advance(performance.now())
    const testing=test.running
    if(quality.limit&&!testing&&!pending&&!film.deck?.recording){
@@ -424,14 +451,14 @@ async function start(){
    const forward=keys.has('KeyW')-keys.has('KeyS'),right=keys.has('KeyD')-keys.has('KeyA')
    const dt=Math.min(.05,(now-last)/1000);last=now
    const movie=film.active?film.frame(now):null
-   if(!testing&&!movie&&bot.step(dt,avatar.state)){
+   if(!editor?.active&&!testing&&!movie&&bot.step(dt,avatar.state)){
      structure.moveCleaner(device);api.obstacle(bot.x,bot.z,.59);dirty=true
    }
-   const active=!testing&&!movie&&ui.update(dt,forward,right)
+   const active=(!editor?.active||editor.waiting)&&!testing&&!movie&&ui.update(dt,forward,right)
    structure.updateActor(movie?.state??avatar.state)
    if(movie||dirty||active||forward||right){sample=0;canvas.dataset.settled='false'}
    {
-     if(testing)sample=0
+     if(testing||editor?.active)sample=0
      else if(movie)cut=movie.cut
      else if(ui.following)ui.camera(dt,dx,dy)
      else{
@@ -455,7 +482,9 @@ async function start(){
      inspector?.end(quality)
      if(viewer?.active)viewer.capture(target)
      else if(settings.open)settings.paint(target)
+     else if(editor?.active)editor.paint(target)
      else if(!testing)hud(target)
+     s.cacheShadows=true
      await device.queue.onSubmittedWorkDone()
      window.orbitLoad?.finish()
      canvas.dataset.ready='true'

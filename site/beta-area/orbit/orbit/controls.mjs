@@ -97,7 +97,7 @@ export function controls(device,film,climate,showSettings){
      }
      for(const box of [action,hint])if(!box.hidden){
        const hover=box===hint
-       row([...box.children].filter(b=>!b.hidden).map(b=>b.tagName==='BUTTON'?item(b):{label:b.textContent}),
+       row([...box.children].filter(b=>!b.hidden&&b.tagName!=='BUTTON').map(b=>b.tagName==='BUTTON'?item(b):{label:b.textContent}),
          hover?parseFloat(box.style.left):null,hover?parseFloat(box.style.top):innerHeight-66,hover)
      }
    }

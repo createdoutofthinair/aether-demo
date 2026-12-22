@@ -26,6 +26,29 @@ export function interaction(structure,avatar,pose,select,invalidate,clearance){
    structure.light(t,level);invalidate()
    for(const b of hint.querySelectorAll('button'))b.classList.toggle('active',+b.value===level)
  }
+ function actions({target:t,place},x,y,option){
+   if(t.climate){
+     option('Room lights',()=>openClimate(x,y))
+   }else if(t.bot){
+     const mode=t.bot.mode
+     const actions=mode==='Docked'?['Clean']:mode==='Paused'?['Resume','Dock']:['Pause','Dock']
+     for(const cmd of actions)option(cmd,()=>{t.bot.command(cmd);hide();invalidate()})
+   }else if(place){
+     const here=a.seat===place&&['seated','lying'].includes(a.phase)
+     if(place.kind==='Stool'){
+       option('Face bar',()=>sit(place,true));option('Face room',()=>sit(place))
+     }else option(here?'Stand up':place.kind==='Daybed'?'Lie down':'Sit down',()=>here?button.click():sit(place))
+   }else if(t.light!=null)for(const [text,level] of [['Off',0],['Dim',.32],['On',1]])option(text,()=>change(t,level),level)
+ }
+ function contextActions(x,y){
+   const hit=pick(x,y),buttons=[]
+   const add=(label,run,level)=>buttons.push({label,run,on:level!==undefined&&hit?.target.level===level})
+   if(hit)actions(hit,x,y,add)
+   if(a.phase!=='idle'&&!buttons.some(b=>b.label==='Stand up')){
+     add(['walking','turning'].includes(a.phase)?'Cancel walk':'Stand up',()=>button.click())
+   }
+   return {item:hit?.target.item,buttons}
+ }
  function show(hit,x,y){
    if(!hit){if(!hint.hidden&&!timer)later();return}
    clearTimeout(timer);timer=null
@@ -42,19 +65,8 @@ export function interaction(structure,avatar,pose,select,invalidate,clearance){
      b.classList.toggle('active',value!==undefined&&t.level===value)
      hint.append(b)
    }
-   if(t.climate){
-     option('Room lights',()=>openClimate(x,y))
-   }else if(t.bot){
-     const mode=t.bot.mode
-     title.textContent+=' · '+mode
-     const actions=mode==='Docked'?['Clean']:mode==='Paused'?['Resume','Dock']:['Pause','Dock']
-     for(const cmd of actions)option(cmd,()=>{t.bot.command(cmd);hide();invalidate()})
-   }else if(place){
-     const here=a.seat===place&&['seated','lying'].includes(a.phase)
-     if(place.kind==='Stool'){
-       option('Face bar',()=>sit(place,true));option('Face room',()=>sit(place))
-     }else option(here?'Stand up':place.kind==='Daybed'?'Lie down':'Sit down',()=>here?button.click():sit(place))
-   }else if(t.light!=null)for(const [text,level] of [['Off',0],['Dim',.32],['On',1]])option(text,()=>change(t,level),level)
+   if(t.bot)title.textContent+=' · '+t.bot.mode
+   actions(hit,x,y,option)
    if(t.item)option('Inspect',()=>structure.examine(t.item))
    hint.hidden=false
    hint.style.left=Math.max(6,Math.min(innerWidth-hint.offsetWidth-6,x-24))+'px'
@@ -110,7 +122,7 @@ export function interaction(structure,avatar,pose,select,invalidate,clearance){
    pose.set(safe)
  }
  return {
-   follow,hover,hide,later,camera,currentItem:()=>current?.target.item,
+   contextActions,follow,hover,hide,later,camera,currentItem:()=>current?.target.item,
    get following(){return focus},
    free(){focus=false;transition=turnTo=null;hide()},
    zoom(delta){if(focus){radius=Math.min(4,Math.max(1.4,radius+delta*.002));invalidate()}},
