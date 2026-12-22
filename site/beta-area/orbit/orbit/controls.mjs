@@ -95,10 +95,23 @@ export function controls(device,film,climate,showSettings){
        if(innerWidth>950)tools.push({label:el('nav small').textContent})
        row(tools,14,14)
      }
-     for(const box of [action,hint])if(!box.hidden){
-       const hover=box===hint
-       row([...box.children].filter(b=>!b.hidden&&b.tagName!=='BUTTON').map(b=>b.tagName==='BUTTON'?item(b):{label:b.textContent}),
-         hover?parseFloat(box.style.left):null,hover?parseFloat(box.style.top):innerHeight-66,hover)
+     if(!action.hidden)row([{label:action.querySelector('span').textContent}],null,innerHeight-66)
+     if(!hint.hidden){
+       const name=hint.firstChild.textContent,cmd=hint.lastChild
+       const cyan=[.49,.92,1,1],w=Math.max(width(name),width(cmd.textContent))+76,h=58
+       const x=Math.min(innerWidth-w-8,Math.max(8,parseFloat(hint.style.left)-18))
+       const y=Math.min(innerHeight-h-8,Math.max(8,parseFloat(hint.style.top)+13))
+       const hit={x,y,w,h,hint:true,run:()=>cmd.click()}
+       hits.push(hit)
+       quad(x-1,y-1,w+2,h+2,[.41,.84,1,.56],14)
+       quad(x,y,w,h,inside(hit)?[.06,.22,.31,.98]:[.025,.075,.13,.94],13)
+       quad(x+7,y+14,3,30,cyan,2)
+       quad(x+21,y+13,21,32,cyan,11)
+       quad(x+23,y+15,17,28,[.05,.14,.21,1],9)
+       quad(x+23,y+15,8,12,cyan,4)
+       quad(x+30,y+14,2,13,ink,1)
+       text(name,x+55,y+10,[.71,.82,.91,1])
+       text(cmd.textContent+'  ›',x+55,y+32,cyan)
      }
    }
    if(d)climate.open=false

@@ -9,13 +9,34 @@ header,footer{display:flex;align-items:center;gap:18px;padding:12px 22px;font-si
 footer{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);border-radius:24px;padding:7px;gap:6px}
 button{font:inherit;cursor:pointer;border-radius:17px;padding:12px;display:flex;align-items:center;gap:10px}button:hover,button:focus-visible{background:#4876a6}svg{width:24px;height:24px;stroke:#acdeff;fill:none;stroke-width:1.6}
 dialog{color:white;border-radius:22px;padding:26px;width:min(380px,90vw);box-shadow:0 24px 80px #0006}dialog button{float:right;padding:6px 11px}h2{font-size:18px;margin:4px 0 34px}
+#aboutButton{border-radius:24px;padding:5px 12px 5px 7px;gap:7px;white-space:nowrap;font-size:12px;color:#cbeaff}
+#aboutButton svg{width:21px;height:21px}
+#about{background:linear-gradient(145deg,#172e49ee,#091424f5);width:min(420px,92vw);line-height:1.55}
+#about::backdrop{background:#020a1666;backdrop-filter:blur(5px)}
+#about h2{margin:12px 0 0;font-size:25px;letter-spacing:.13em}
+#about p{margin:6px 0 20px}
+#about dl{margin:0;padding:14px 0 0;display:grid;grid-template-columns:auto 1fr;gap:9px;border-top:1px solid #ffffff24;font-size:13px}
+#about dt{color:#bacde0}#about dd{margin:0;text-align:right;color:#ace0ff;font-variant-numeric:tabular-nums}
+#about svg{width:46px;height:38px}
+@media(max-width:540px){header{gap:9px;padding:10px}header>span{display:none}#aboutButton{padding:5px}#aboutButton span{display:none}footer{width:max-content;max-width:96vw;flex-wrap:wrap;justify-content:center}}
 </style>
 <canvas aria-hidden="true"></canvas>
-<header><b>AETHER</b><span>beta-area</span><time></time></header>
+<header><b>AETHER</b><span>beta-area</span><time></time>
+<button id="aboutButton" aria-label="About AETHER" title="About AETHER" aria-haspopup="dialog" aria-controls="about" onclick="document.getElementById('about').showModal()">
+<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path stroke-linecap="round" d="M11 11h1v5m-1 0h2"/><circle cx="12" cy="7.5" r=".6" fill="currentColor"/></svg>
+<span>0.1-beta · <span data-build>Local preview</span></span></button></header>
 <footer><button onclick="location.href='./orbit/orbit.html'">Orbit Residence</button><button onclick="document.querySelector('dialog').showModal()"><svg viewBox="0 0 24 24"><path fill="#639be566" d="M2 6Q2 4 4 4H9L12 7H20Q22 7 22 9V18Q22 20 20 20H4Q2 20 2 18Z"/><path d="M2 10H22"/></svg>Releases</button>
 <button id="quality" style="border-radius:50%;width:44px;height:44px;padding:10px" aria-label="Settings" title="Settings · Q in Orbit"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.3"/><path stroke-linejoin="round" d="M10 2h4l.6 2.6 1.9.8 2.3-1.3 2.8 3-1.4 2.3.8 1.5 2 .5v3l-2.5.6-.9 1.7 1.2 2-2.8 2.6-2.2-1.5-1.6.7L14 23h-4l-.6-2.5-1.8-.8-2.2 1.2-2.6-2.8 1.4-2.2-.8-1.6L1 14v-4l2.5-.5.8-1.7L3 5.6 5.8 3l2.1 1.5 1.6-.6Z"/></svg></button>
 <button aria-label="Toggle fullscreen"  title="Toggle fullscreen" onclick="document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button></footer>
 <dialog aria-label="Releases"><form method="dialog"><button aria-label="Close">✕</button></form><h2>Releases</h2><button style="float:none" onclick="location.href='./orbit/orbit.html'">Orbit Residence ↗</button><p>Right-click objects to interact or arrange furniture. Press Q to adjust graphics quality. Use the browser Back button to return to the desktop.</p></dialog>
+<dialog id="about" aria-labelledby="aboutTitle">
+<form method="dialog"><button aria-label="Close About">✕</button></form>
+<svg viewBox="0 0 48 38" aria-hidden="true"><circle cx="24" cy="19" r="15"/><ellipse cx="24" cy="19" rx="24" ry="6" transform="rotate(-27 24 19)"/></svg>
+<h2 id="aboutTitle">AETHER</h2>
+<p>Orbit Residence is an interactive preview of the AETHER engine running in your browser with WebGPU.</p>
+<dl><dt>Version</dt><dd>0.1-beta</dd><dt>Release</dt><dd data-build>Local preview</dd>
+<dt>Built</dt><dd data-date>Development</dd><dt>Revision</dt><dd data-revision>Local</dd></dl>
+</dialog>
 <script type="module">
 import {checkGraphics,graphicsHelp} from './orbit/webgpu-help.mjs'
 if(await checkGraphics()){

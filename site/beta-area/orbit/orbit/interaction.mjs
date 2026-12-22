@@ -7,7 +7,7 @@ export function interaction(structure,avatar,pose,select,invalidate,clearance){
  const a=avatar.state
  let timer,current,focus=true,az=0,tilt=.32,radius=2.6,turnTo=null,prior='',cursor
  let transition=null
- const hide=()=>{clearTimeout(timer);timer=null;hint.hidden=true;current=null}
+ const hide=()=>{cursor=null;clearTimeout(timer);timer=null;hint.hidden=true;current=null}
  const later=()=>{clearTimeout(timer);timer=setTimeout(hide,current?.target.kind==='Spot'?550:210)}
  hint.onpointerenter=()=>{clearTimeout(timer);timer=null}
  hint.onpointerleave=later
@@ -26,51 +26,45 @@ export function interaction(structure,avatar,pose,select,invalidate,clearance){
    structure.light(t,level);invalidate()
    for(const b of hint.querySelectorAll('button'))b.classList.toggle('active',+b.value===level)
  }
- function actions({target:t,place},x,y,option){
-   if(t.climate){
-     option('Room lights',()=>openClimate(x,y))
-   }else if(t.bot){
-     const mode=t.bot.mode
-     const actions=mode==='Docked'?['Clean']:mode==='Paused'?['Resume','Dock']:['Pause','Dock']
-     for(const cmd of actions)option(cmd,()=>{t.bot.command(cmd);hide();invalidate()})
-   }else if(place){
+ function direct(hit,x,y){
+   if(!hit)return
+   const {target:t,place}=hit
+   if(t.climate)return ['Room lights',()=>openClimate(x,y)]
+   if(t.bot){
+     const cmd=t.bot.mode==='Docked'?'Clean':t.bot.mode==='Paused'?'Resume':'Pause'
+     return [cmd,()=>{t.bot.command(cmd);invalidate()}]
+   }
+   if(place){
      const here=a.seat===place&&['seated','lying'].includes(a.phase)
-     if(place.kind==='Stool'){
-       option('Face bar',()=>sit(place,true));option('Face room',()=>sit(place))
-     }else option(here?'Stand up':place.kind==='Daybed'?'Lie down':'Sit down',()=>here?button.click():sit(place))
-   }else if(t.light!=null)for(const [text,level] of [['Off',0],['Dim',.32],['On',1]])option(text,()=>change(t,level),level)
+     return here?['Stand up',()=>button.click()]:[place.kind==='Daybed'?'Lie down':'Sit down',()=>sit(place)]
+   }
+   if(t.light!=null)return [t.level?'Switch off':'Switch on',()=>change(t,t.level?0:1)]
+   if(t.display)return [structure.playing?'Stop TV':'Watch TV',()=>document.getElementById(structure.playing?'close':'watch').click()]
  }
  function contextActions(x,y){
    const hit=pick(x,y),buttons=[]
-   const add=(label,run,level)=>buttons.push({label,run,on:level!==undefined&&hit?.target.level===level})
-   if(hit)actions(hit,x,y,add)
-   if(a.phase!=='idle'&&!buttons.some(b=>b.label==='Stand up')){
-     add(['walking','turning'].includes(a.phase)?'Cancel walk':'Stand up',()=>button.click())
+   const add=(label,run,on=false)=>buttons.push({label,run,on})
+   const t=hit?.target,place=hit?.place
+   if(place?.kind==='Stool'){
+     add('Face bar',()=>sit(place,true));add('Face room',()=>sit(place))
    }
-   return {item:hit?.target.item,buttons}
+   if(t?.light!=null)for(const [name,value] of [['Off',0],['Dim',.32],['On',1]])add(name,()=>change(t,value),t.level===value)
+   if(t?.bot&&t.bot.mode!=='Docked')add('Dock',()=>{t.bot.command('Dock');invalidate()})
+   if(a.phase!=='idle')add(['walking','turning'].includes(a.phase)?'Cancel walk':'Stand up',()=>button.click())
+   return {item:t?.item,buttons}
  }
  function show(hit,x,y){
-   if(!hit){if(!hint.hidden&&!timer)later();return}
+   const cmd=direct(hit,x,y)
+   if(!cmd){if(!hint.hidden&&!timer)later();return}
    clearTimeout(timer);timer=null
-   if(current?.target===hit.target&&current.place===hit.place)return
+   if(current?.target===hit.target&&current.place===hit.place&&hint.lastChild?.textContent===cmd[0])return
    current=hit
-   const {target:t,place}=hit
-   hint.replaceChildren()
-   const title=document.createElement('b')
-   title.textContent=t.label
-   hint.append(title)
-   function option(text,fn,value){
-     const b=document.createElement('button')
-     b.textContent=text;b.onclick=fn;b.value=value
-     b.classList.toggle('active',value!==undefined&&t.level===value)
-     hint.append(b)
-   }
-   if(t.bot)title.textContent+=' · '+t.bot.mode
-   actions(hit,x,y,option)
-   if(t.item)option('Inspect',()=>structure.examine(t.item))
+   const title=document.createElement('b'),b=document.createElement('button')
+   title.textContent=hit.target.label
+   b.textContent=cmd[0];b.onclick=()=>{hide();cmd[1]()}
+   hint.replaceChildren(title,b)
    hint.hidden=false
-   hint.style.left=Math.max(6,Math.min(innerWidth-hint.offsetWidth-6,x-24))+'px'
-   hint.style.top=(y+62<innerHeight?y+8:y-52)+'px'
+   hint.style.left=x+'px';hint.style.top=y+'px'
  }
  function pick(x,y){return structure.pick(pose,(2*x-innerWidth)/innerHeight,1-2*y/innerHeight)}
  function openClimate(x,y){
@@ -127,20 +121,9 @@ export function interaction(structure,avatar,pose,select,invalidate,clearance){
    free(){focus=false;transition=turnTo=null;hide()},
    zoom(delta){if(focus){radius=Math.min(4,Math.max(1.4,radius+delta*.002));invalidate()}},
    click(e){
-     const hit=pick(e.clientX,e.clientY)
-     if(!hit)return false
-     if(hit.target.climate){openClimate(e.clientX,e.clientY);return true}
-     if(hit.target.bot){
-       const bot=hit.target.bot
-       bot.command(bot.mode==='Docked'?'Clean':bot.mode==='Paused'?'Resume':'Pause')
-       hide();invalidate();return true
-     }
-     if(hit.place){
-       if(hit.place===a.seat&&['seated','lying'].includes(a.phase))button.click()
-       else sit(hit.place)
-     }else if(hit.target.light==null)return false
-     else{change(hit.target,hit.target.level?0:1);show(hit,e.clientX,e.clientY)}
-     return true
+     const x=e.clientX,y=e.clientY
+     const cmd=direct(pick(x,y),x,y)
+     hide();cmd?.[1]()
    },
    update(dt,forward,right){
      const x=focus?Math.sin(az)*forward+Math.cos(az)*right:0

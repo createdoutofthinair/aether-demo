@@ -382,12 +382,13 @@ async function start(){
    cinema.setPointerCapture(e.pointerId)
  }
  cinema.onpointermove=e=>{
-   if(!press||!cinema.hasPointerCapture(e.pointerId)){cinema.style.cursor='grab';return}
+   if(!press||!cinema.hasPointerCapture(e.pointerId)){if(!film.active&&!e.buttons)ui.hover(e);cinema.style.cursor='grab';return}
    if(!press.drag&&Math.hypot(e.clientX-press.x,e.clientY-press.y)<4)return
    press.drag=true;ui.hide();cinema.style.cursor='grabbing'
    dx+=e.movementX;dy+=e.movementY;dirty=true
  }
  cinema.onpointerup=e=>{
+   if(e.button===0&&press&&!press.drag&&!film.active)ui.click(e)
 
    press=null;cinema.style.cursor='grab'
  }
@@ -414,12 +415,12 @@ async function start(){
  test=benchmark(s,tools)
  settings.attach(test)
  {
-   const {arrange}=await import('./arrange.mjs?v=3')
+   const {arrange}=await import('./arrange.mjs?v=5')
    editor=arrange({device,pose,clearance,structure,api,nav:robotNav.instance.exports,room,avatar,bot,
      allowed:()=>!viewer?.active&&!test.running&&!settings.open&&!film.active,
      contextActions:(x,y)=>{
        const options=ui.contextActions(x,y)
-       if(options.item?.start===219||structure.playing)options.buttons.unshift({label:structure.playing?'Stop TV':'Watch TV',run:structure.playing?close:play})
+       if(structure.playing)options.buttons.unshift({label:'Stop TV',run:close})
        return options
      },
      invalidate:()=>{dirty=cut=true;s.cacheShadows=false},
